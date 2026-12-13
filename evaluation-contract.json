@@ -1,23 +1,191 @@
 {
-  "status": "Proposed evaluation contract; contains no observed results",
-  "version": "draft-1",
-  "required_run_metadata": ["run_id", "model_id", "checkpoint_revision", "runtime_version", "quantization", "hardware", "power_mode", "camera_mode", "horizontal_fov_deg", "input_fps", "query_set_hash", "vocabulary_hash", "threshold_config_hash", "calibration_track"],
-  "calibration_tracks": ["unchanged_zero_shot", "generic_calibration", "target_domain_calibration", "target_domain_finetuned_relaxation"],
-  "required_per_frame_fields": ["frame_id", "source_capture_timestamp", "frame_received_timestamp", "perception_start_timestamp", "perception_end_timestamp", "action_emission_timestamp", "perception_status", "candidate_count", "candidate_overflow_count", "objects", "judgments", "actions", "dropped_since_last_frame"],
-  "perception_status_enum": ["observed", "prediction_only", "dropped", "unreadable"],
-  "required_object_fields": ["track_id", "label_candidates", "bbox_xyxy_normalized", "presence_status", "raw_score", "calibrated_probability_or_null", "calibration_id_or_null", "last_visually_verified_frame", "evidence_frame_id"],
-  "presence_status_enum": ["present", "absent", "ambiguous", "unknown"],
-  "required_ground_truth_fields": ["clip_id", "session_id", "location_id", "split", "target_category", "target_instance_id", "visibility", "box_or_centre", "pixel_diameter", "event_onset_timestamp", "event_end_timestamp", "evidence_ambiguity", "distance_m_evaluator_only"],
+  "version": "2.0",
+  "status": "Proposed experimental protocol",
+  "primary_cohort": "E2",
+  "primary_contrast": {
+    "model": "paired_query_routing",
+    "baseline": "fixed_hierarchy",
+    "split": "held_out_category",
+    "metric": "category_macro_deadline_recall",
+    "deadline_ms": 200,
+    "input_fps": 10,
+    "active_queries": 1,
+    "maximum_false_alert_episodes_per_hour": 1,
+    "threshold_selection": "independent_development_sessions"
+  },
+  "strata": [
+    "familiar",
+    "held_out_category",
+    "held_out_composition",
+    "environmental_shift"
+  ],
+  "deadlines_ms": [
+    50,
+    100,
+    150,
+    200,
+    300,
+    500,
+    1000
+  ],
+  "input_rates_fps": [
+    3,
+    5,
+    10
+  ],
+  "phase_fractions_of_frame_interval": [
+    0,
+    0.25,
+    0.5,
+    0.75
+  ],
+  "refinement_counts": [
+    4,
+    8,
+    16
+  ],
+  "reserved_fractions": [
+    0,
+    0.25,
+    0.5,
+    1
+  ],
+  "primary_match": {
+    "semantic_match_required": true,
+    "minimum_iou": 0.5,
+    "assignment": "one_to_one_maximum_total_iou",
+    "current_visual_evidence_required": true,
+    "false_alert_merge_window_ms": 1000
+  },
+  "latency": {
+    "units": "milliseconds",
+    "clock": "shared_monotonic",
+    "primary_origin": "first_visible_onset",
+    "startup_origin": "first_exposure",
+    "query_change_origin": "query_available",
+    "end": "first_correct_alert_emission",
+    "missing_emission": "miss_at_all_deadlines"
+  },
+  "aggregation_order": [
+    "phase_within_appearance",
+    "appearance_within_category",
+    "category_within_stratum"
+  ],
+  "uncertainty": {
+    "interval_level": 0.95,
+    "resampling_units": [
+      "category",
+      "capture_session"
+    ],
+    "paired_methods": true,
+    "report_seed_variation_separately": true
+  },
+  "required_run_metadata": [
+    "run_id",
+    "model_id",
+    "checkpoint_revision",
+    "runtime_version",
+    "quantization",
+    "hardware",
+    "power_mode",
+    "camera_mode",
+    "horizontal_fov_deg",
+    "input_fps",
+    "query_set_hash",
+    "vocabulary_hash",
+    "threshold_config_hash",
+    "calibration_track",
+    "cohort_id",
+    "training_seed",
+    "method_variant",
+    "refinement_count",
+    "reserved_fraction",
+    "phase_fraction",
+    "teacher_compute_hours",
+    "training_compute_hours"
+  ],
+  "calibration_tracks": [
+    "unchanged_zero_shot",
+    "generic_calibration",
+    "target_domain_calibration",
+    "target_domain_finetuned_relaxation"
+  ],
+  "required_per_frame_fields": [
+    "frame_id",
+    "source_capture_timestamp",
+    "frame_received_timestamp",
+    "perception_start_timestamp",
+    "perception_end_timestamp",
+    "action_emission_timestamp",
+    "perception_status",
+    "candidate_count",
+    "candidate_overflow_count",
+    "objects",
+    "judgments",
+    "actions",
+    "dropped_since_last_frame",
+    "source_clip_id",
+    "query_id",
+    "query_available_timestamp",
+    "region_rankings",
+    "selected_region_ids",
+    "active_track_count"
+  ],
+  "perception_status_enum": [
+    "observed",
+    "prediction_only",
+    "dropped",
+    "unreadable"
+  ],
+  "required_object_fields": [
+    "track_id",
+    "label_candidates",
+    "bbox_xyxy_normalized",
+    "presence_status",
+    "raw_score",
+    "calibrated_probability_or_null",
+    "calibration_id_or_null",
+    "last_visually_verified_frame",
+    "evidence_frame_id"
+  ],
+  "presence_status_enum": [
+    "present",
+    "absent",
+    "ambiguous",
+    "unknown"
+  ],
+  "required_ground_truth_fields": [
+    "clip_id",
+    "session_id",
+    "location_id",
+    "split",
+    "target_category",
+    "target_instance_id",
+    "visibility",
+    "box_or_centre",
+    "pixel_diameter",
+    "event_onset_timestamp",
+    "event_end_timestamp",
+    "evidence_ambiguity",
+    "distance_m_evaluator_only",
+    "source_capture_id",
+    "appearance_id",
+    "query_id",
+    "stratum",
+    "category_id",
+    "query_family",
+    "expected_presence",
+    "reference_boxes_by_frame"
+  ],
   "evaluation_rules": [
-    "All compared models receive the same scheduled pixels; no future frames.",
-    "Distance, target locations, informative filenames and event annotations are not model inputs.",
-    "Count missed and late target events in the denominator of deadline recall.",
-    "Report oracle-crop results separately from end-to-end discovery.",
-    "Treat target-specific calibration and fine-tuning as distinct adaptation tracks.",
-    "Report frame observation coverage, not just successful inference timings.",
-    "Match targets one-to-one and report box-size error as well as centre error and IoU.",
-    "Freeze duplicate-alert aggregation before evaluating false alerts/hour.",
-    "Report uncertainty intervals by session or clip rather than treating adjacent frames as independent.",
-    "Model score fields are not called probabilities unless calibrated and validated."
+    "Keep all derived views of one capture in the same split and pair replays across methods.",
+    "Only scheduled pixels and prespecified descriptions supply evidence during inference.",
+    "Reserve annotations, distances and known-region crops for evaluation or diagnostic controls.",
+    "Use each appearance once after averaging repeated sampling phases.",
+    "Retain missed, late, dropped and abstained appearances in the denominator.",
+    "Separate static recognition, streaming localization, startup, query changes and event recognition.",
+    "Report empirical false-alert rates and negative exposure independently of threshold selection.",
+    "Report calibration and application-specific adaptation separately from unchanged zero-shot transfer.",
+    "Report candidate retention, conditional classification, answer coverage and end-to-end recall separately."
   ]
 }

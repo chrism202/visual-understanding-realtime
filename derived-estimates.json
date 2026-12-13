@@ -1,5 +1,5 @@
 {
-  "status": "Analytical estimates, not inference measurements",
+  "status": "Analytical estimates under the assumptions in SUPPLEMENT.md",
   "camera_75deg_diagonal_16_9_horizontal_deg": 67.54789954253431,
   "camera_4608_ball_at_10m_px": 14.700077086300377,
   "4k_tiles_640_no_overlap": 24,

@@ -1,55 +1,47 @@
-# Design choices in context
+# Related work · Generalization and latency in causal vision
 
-[Overview](README.md) · [Model design](CUSTOM_ARCHITECTURE.md) · [38-paper comparison](prior-art-matrix.csv)
+[Abstract](README.md) · [Method](CUSTOM_ARCHITECTURE.md) · [Evidence table](prior-art-matrix.csv)
 
-Several research systems can spend more computation on selected regions or carry object information across frames. The open question for this design is what happens **the moment a small object appears outside the region the model was watching**. That question changes how I interpret results on video throughput, compression and tracking.
+## 1. Open-vocabulary grounding
 
-## What should a visual decision model return?
+[MDETR](https://arxiv.org/abs/2104.12763) integrates text and image features to localize objects referred to by language. [OWLv2](https://arxiv.org/abs/2306.09683) and [Grounding DINO](https://arxiv.org/abs/2303.05499) extend the empirical basis for transfer beyond a fixed detection vocabulary. [YOLO-World](https://arxiv.org/abs/2401.17270) and [YOLOE](https://arxiv.org/abs/2503.07465) further address the execution cost of open-vocabulary recognition.
 
-[TypeSafe’s Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev) offers a useful interface for asking multiple questions about shared evidence. Its [model documentation](https://docs.typesafe.ai/models.md) and [parallel question example](https://docs.typesafe.ai/cookbooks/parallel_questions.md) describe the behaviour available to an application. Several network designs could produce it. A shared encoder with question-conditioned output heads is the design I’d test here. Jev’s underlying network and training objective remain proprietary.
+These methods motivate the use of a strong detector as a complete-system baseline. The specific question examined here concerns the interaction between semantic transfer and early visual selection. If a description refers to a category rarely selected during training, an accurate classifier may receive no representation of the relevant object. The proposed evaluation measures candidate retention and conditional recognition performance separately.
 
-Two details in that interface have consequences for a camera application.
+## 2. Direct visual judgments
 
-- The [Box primitive](https://docs.typesafe.ai/primitives/box.md) returns a location even when the target is absent. A separate presence judgment lets the application reject a plausible location.
-- [Choice confidence](https://docs.typesafe.ai/confidence.md) rescales the highest option probability relative to a uniform choice. For a fixed option count, thresholding both values supplies the same evidence twice. The proposed model evaluates answer reliability on held-out observations.
+[VL-JEPA](https://arxiv.org/abs/2512.10942) predicts a question-conditioned answer embedding and supports discriminative evaluation against candidate answers. This formulation permits semantic prediction without autoregressive text generation. [GUI-JEPA](https://arxiv.org/abs/2610.36877) scores candidate actions in parallel in a structured interface. Its accessibility tree provides candidates, whereas a visual discovery system must also infer their positions. The proposed comparison therefore includes localization cost and measures the marginal value of contextual prediction over [region–text similarity](https://arxiv.org/abs/2508.20691).
 
-[VL-JEPA](https://arxiv.org/abs/2512.10942) offers a concrete way to answer visual questions without generating a sentence. It predicts a semantic representation conditioned on the image and question. Candidate answers can be compared in that space. [MDETR](https://arxiv.org/abs/2104.12763) demonstrates how text can also condition localization. Together they motivate a shared visual representation with separate semantic and spatial outputs.
+TypeSafe’s [Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev) provides a related interface for evaluating multiple questions against [shared evidence](https://docs.typesafe.ai/cookbooks/parallel_questions.md). Its public documentation describes the output semantics. The underlying architecture and detailed training objective remain undisclosed. Two documented properties inform the design. The [Box primitive](https://docs.typesafe.ai/primitives/box.md) can return a location for an absent target, motivating an independent presence judgment. [Choice confidence](https://docs.typesafe.ai/confidence.md) rescales the maximum choice probability for a fixed option count, motivating separate validation of prediction reliability.
 
-A useful control is simple region–text similarity using [MobileCLIP2](https://arxiv.org/abs/2508.20691). If it handles category requests as well as a richer interaction layer, the additional computation may be justified only for relations or attributes.
+## 3. Adaptive representations and region selection
 
-## Where should the system spend its time?
+Learned visual attention predates contemporary vision–language models. [Recurrent Models of Visual Attention](https://arxiv.org/abs/1406.6247) and [Learning to Zoom](https://arxiv.org/abs/1809.03355) establish task-dependent sampling. [AdaFocus V2](https://arxiv.org/abs/2112.14238) and [Uni-AdaFocus](https://arxiv.org/abs/2412.11228) combine global context with selective patch processing. Their video recognition setting allows information accumulated over a clip to determine the final answer. The timing of the first correct localization is a separate outcome.
 
-| Approach | What it buys | What could fail on the first frame |
+[AutoFocus](https://arxiv.org/abs/1812.01600) identifies promising high-resolution regions. [QueryDet](https://arxiv.org/abs/2103.09136) reduces computation in high-resolution detection heads using spatial queries. [SAHI](https://arxiv.org/abs/2202.06934) provides an exhaustive slicing reference. These methods separate the cost of retaining spatial detail from the cost of semantic discrimination.
+
+[H-Net](https://arxiv.org/abs/2507.07955) learns the units processed at successive levels of a sequence hierarchy. [VLVLM](https://arxiv.org/abs/2612.06803) learns variable-length groups after visual encoding, and [DC-DiT](https://arxiv.org/abs/2603.06351) learns spatial selection and expansion within a generative model. [LLaVA-Mini](https://arxiv.org/abs/2501.03895) illustrates the importance of transferring visual evidence into a question representation before compression. The [representation study](HNET_ASSESSMENT.md) tests a distinct supervision target derived from the difference in grounding error under local compression interventions.
+
+## 4. Temporal reuse and new-object discovery
+
+[Deep Feature Flow](https://arxiv.org/abs/1611.07715), [MotionDeltaCNN](https://arxiv.org/abs/2210.09887) and [Eventful Transformers](https://arxiv.org/abs/2308.13494) exploit temporal redundancy through feature propagation, sparse updates and caching. [Focus and Follow](https://arxiv.org/abs/2611.35694) uses historical attention to allocate patch density before visual encoding. [FoveaVLA](https://arxiv.org/abs/2610.20064) predicts where to obtain a subsequent high-resolution observation. These mechanisms make the distribution of recent observations relevant to the cost of processing the current one.
+
+[MOTR](https://arxiv.org/abs/2105.03247) explicitly separates continuing tracks from new-object queries. [SkyAnchor](https://arxiv.org/abs/2607.19857) combines language-guided small-object segmentation, periodic semantic updates and recent tracking memory. The proposed model draws on both distinctions. The intervention of interest is the effect of reserving current-frame candidates at fixed total capacity when an unfamiliar object appears outside existing tracks.
+
+## 5. Endpoint comparability
+
+A streaming system can emit predictions frequently while introducing substantial delay before the first correct response to a new object. Published efficiency results depend on the event that starts the clock, the output that stops it and the evidence available at that point.
+
+| Study | Reported quantity | Scope of inference |
 | --- | --- | --- |
-| Full-frame detection with [YOLO-World](https://arxiv.org/abs/2401.17270) or [YOLOE](https://arxiv.org/abs/2503.07465) | Efficient scoring against a configured vocabulary | Uniform resizing can erase the object. |
-| Exhaustive slicing with [SAHI](https://arxiv.org/abs/2202.06934) | Coverage at a chosen local scale | A correct answer may arrive after the deadline. |
-| Selective refinement with [AutoFocus](https://arxiv.org/abs/1812.01600) or [QueryDet](https://arxiv.org/abs/2103.09136) | More computation near likely small objects | A missed proposal prevents later classification. QueryDet also pays for the underlying feature pyramid. |
-| Learned patch selection with [AdaFocus V2](https://arxiv.org/abs/2112.14238) and [Uni-AdaFocus](https://arxiv.org/abs/2412.11228) | Joint training of a cheap global view and expensive local processing | A scene may be easy to classify while a new object remains hidden. |
+| [VL-JEPA, §4.6](https://arxiv.org/abs/2512.10942) | 2.85-fold reduction in decoding operations at comparable caption performance | Sequence clustering and segment midpoint selection can use subsequent observations. A causal response deadline requires a separate test. |
+| [SkyAnchor, Table VII](https://arxiv.org/abs/2607.19857) | 5.8 outputs per second under asynchronous execution | The approximately 172 ms output interval leaves the delay to first recognition between semantic updates undetermined. |
+| [Jev feeder-camera study](https://docs.typesafe.ai/cookbooks/feeder_watch.md) | 0.54 s median summed request time per frame | The hosted workflow used 178 requests for 101 frames. The figure includes its particular request structure. |
 
-These alternatives motivate the [comparison protocol](RESEARCH.md). Run each on identical images and record both candidate recall and the time of the first correct answer. The distinction reveals whether a gain comes from seeing more objects or classifying the same proposals more accurately.
+[BranchyNet](https://arxiv.org/abs/1709.01686) studies early termination of computation. [SelectiveNet](https://arxiv.org/abs/1901.09192) studies error conditional on accepting a prediction at a given coverage. The joint setting requires a third quantity, the fraction of all target appearances that receive a correct answer by the deadline. Reporting that fraction alongside false-alert rates prevents delayed or withheld predictions from disappearing from the analysis.
 
-The [H-Net assessment](HNET_ASSESSMENT.md) considers a complementary choice. A crop selector decides where to look again. A learned hierarchy decides which details should stay distinct as the model builds its first representation. Both decisions can lose evidence, so they need separate controls.
+## 6. Scope of the proposed contribution
 
-## What can memory safely reuse?
+The literature establishes precedents for learned grouping, direct semantic prediction, adaptive refinement and separate discovery queries. The hypothesis examined here concerns the effect of **training region selection with paired, query-specific measurements of information loss** on the response-time distribution for held-out targets. The [ablation design](RESEARCH.md) separates this effect from additional training compute, stronger supervision, memory reuse and a higher candidate count.
 
-[SkyAnchor](https://arxiv.org/abs/2607.19857) is a close system comparison. It combines language-guided small-object segmentation with persistent semantic anchors and recent tracking state. The design separates an object’s identity from its current position. [MOTR](https://arxiv.org/abs/2105.03247) makes a second useful distinction between continuing tracks and queries for new objects. Together these suggest reserving capacity for discovery even when memory is full.
-
-Visual feedback can guide the next allocation. [Focus and Follow](https://arxiv.org/abs/2611.35694) reuses previous attention, while [FoveaVLA](https://arxiv.org/abs/2610.20064) predicts where to inspect a higher-resolution crop. For a handheld camera, a sudden pan can make the previous location irrelevant in one frame. The comparison therefore includes cuts, new targets outside the previous focus and startup with no history.
-
-[MotionDeltaCNN](https://arxiv.org/abs/2210.09887) and [Eventful Transformers](https://arxiv.org/abs/2308.13494) show how to reuse computation across similar frames. MotionDeltaCNN’s moving-camera evaluation includes a subset where visual alignment works reliably. Blur, parallax and large movements between 3 fps samples are important stress cases for that assumption.
-
-## Which timing claims transfer?
-
-| Reported result | What it measures | What remains to measure here |
-| --- | --- | --- |
-| [Jev feeder-camera example](https://docs.typesafe.ai/cookbooks/feeder_watch.md) · 0.54 s median per frame | Summed hosted request time across a particular workflow, with 178 requests for 101 frames | Local camera-to-alert latency and generalization to unfamiliar scenes |
-| [SkyAnchor, Table VII](https://arxiv.org/abs/2607.19857) · 5.8 fps on Jetson AGX Orin | About 172 ms between outputs with asynchronous scheduling and periodic semantic updates | Time to recognize a target arriving between updates, including queueing and the first semantic evaluation |
-| [VL-JEPA, §4.6](https://arxiv.org/abs/2512.10942) · 2.85× fewer decodes | Caption quality under adaptive decoding. The evaluation clusters an embedding sequence and selects segment midpoints. | A causal decision using only evidence available at the deadline |
-
-The same issue arises with candidate selection. [GUI-JEPA](https://arxiv.org/abs/2610.36877) scores candidate actions in parallel, but an accessibility tree supplies the candidates. A camera has to generate its own candidates from pixels. The time for that search belongs in the measurement.
-
-## When should the model abstain?
-
-[BranchyNet](https://arxiv.org/abs/1709.01686) explores when a model can exit early. [SelectiveNet](https://arxiv.org/abs/1901.09192) explores when to reject a prediction under a coverage constraint. A difficult frame can justify more computation, an uncertain answer or both. The [evaluation design](eval-plan.csv) records deadline misses, coverage and false alerts together so that answering fewer questions cannot by itself make a model look more reliable.
-
-The [literature table](prior-art-matrix.csv) records source links, review depth and limitations for each paper. The numbers above come from the linked authors and vendors. Results from recent preprints are useful for designing comparisons and await independent replication.
+The linked [evidence table](prior-art-matrix.csv) covers 38 selected papers and records the review depth for each. The additional links above identify detector baselines and vendor documentation. Reported results retain their original experimental scope. The survey is selective, and the proposed mechanism’s novelty and empirical advantage remain open to evaluation.

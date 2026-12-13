@@ -1,118 +1,85 @@
-# Feasibility and evaluation
+# Experimental protocol · Generalization under response deadlines
 
-[Overview](README.md) · [Architecture](CUSTOM_ARCHITECTURE.md) · [Related work](PRIOR_ART.md)
+[Abstract](README.md) · [Method](CUSTOM_ARCHITECTURE.md) · [Cohorts](eval-plan.csv) · [Measurement fields](evaluation-contract.json)
 
-The system should recognize objects described in everyday language, follow them through a changing scene and report events when the images support them. It runs locally and observes each supplied frame at 3–10 fps. The central evaluation question is how well those abilities transfer when the scene, the request or the time available to answer changes.
+## 1. Estimand
 
-## Evaluating generalization
+The primary comparison estimates the change in the fraction of targets from held-out categories localized within 200 ms of first visibility at 10 fps. The proposed model and a matched fixed-hierarchy baseline receive identical video streams and queries. Each method uses an operating point selected on development data to satisfy a common false-alert constraint. The comparison includes every eligible target appearance, including those missed entirely.
 
-I’d start by freezing the model and testing it on new descriptions, categories and locations. For each scene, vary one thing at a time. Changing “red mug” to “red mug beside the kettle” tests spatial reasoning. Moving the kettle tests whether the answer follows the scene. Removing the requested item tests whether the model can say it is absent.
+For a distribution split $s$, let $C_s$ denote its categories and $I_c$ the appearances of category $c$. Let $a_i$ be the annotated onset time of appearance $i$ and $T_i$ the emission time of its first correct, visually supported localization. Unmatched appearances have $T_i=+\infty$. The primary statistic is
 
-The [six pilot designs](eval-plan.csv) separate recognition, event timing, memory, visual detail and device performance.
+$$
+R_s(d)=\frac{1}{|C_s|}\sum_{c\in C_s}
+\frac{1}{|I_c|}\sum_{i\in I_c}\mathbf{1}\{T_i-a_i\leq d\}.
+$$
 
-| Pilot | Proposed sample | What could go wrong |
+Macro-averaging assigns equal weight to categories. For method $m$, define the transfer gap $G_m(d)=R_{m,\mathrm{familiar}}(d)-R_{m,\mathrm{held\ out}}(d)$. The primary contrast is the proposed model’s held-out $R(200\,\mathrm{ms})$ minus the baseline’s. A smaller gap can arise from worse familiar-category performance. Report both component scores and their difference.
+
+The deadline sweep spans 50, 100, 150, 200, 300, 500 and 1,000 ms. A gain at short deadlines that disappears by one second suggests earlier recognition. A gain at both horizons suggests a change in recognition coverage as well. The study reports the curves separately for each distribution shift.
+
+## 2. Primary cohort and split construction
+
+The proposed **E2 streaming cohort** extends the 400-image open-vocabulary pilot. Each item is a ten-second sequence with one designated reference image. The image supports static grounding comparisons. The sequence provides onset and emission times for the same scene. Both views belong to the same split. All sample counts are design targets.
+
+| Stratum | Positive clips | Assignment |
+| --- | ---: | --- |
+| Familiar categories | 80 | Four appearances per category across 20 categories represented in task training |
+| Held-out categories | 80 | Four appearances per category across 20 categories excluded from task training and model selection |
+| Held-out compositions | 80 | Familiar attributes and relations paired in combinations excluded from training |
+| Environmental shift | 80 | Familiar targets captured at held-out sites under changed visual conditions |
+| Absent or ambiguous queries | 80 | Twenty per stratum, with plausible distractors and no unambiguous match |
+
+Use the first two rows for the primary contrast and transfer gap. The composition and environment rows isolate additional sources of error. Balance target size, exposure, clutter and duration across strata where feasible. Publish their empirical distributions with the eventual results. Use independent capture sessions for training, development and evaluation. Only the environmental shift intentionally changes the site distribution. Group all replays, paraphrases, crops and frames derived from a capture under its source identifier.
+
+The primary protocol freezes model weights, prompts, thresholds and association rules before evaluation. A category holdout excludes aliases and category-specific pseudo-labels from task training. Exposure in inherited foundation checkpoints may be unknown. Zero-shot transfer here concerns adaptation to the evaluation task. Generic calibration, local calibration and category-specific fine-tuning are distinct reporting tracks.
+
+Each positive sequence contains one primary appearance with a visible onset after the stream begins. The query is available before onset. Additional queries over the same scene assess paraphrase stability and sensitivity to changed referents. Those replays remain paired in analysis. Startup with an already visible target, midstream query changes and reacquisition after occlusion form separate diagnostic conditions.
+
+## 3. Measurement and matching
+
+### 3.1 Causal replay
+
+Use a higher-rate source to annotate the first visible instant and generate 3, 5 and 10 fps schedules at offsets of zero, one quarter, one half and three quarters of a frame interval. Each model receives only the frames scheduled so far, paced in real time. Acquisition timestamps and output timestamps use a common monotonic timebase. The primary 10 fps comparison averages over the same prespecified phase offsets for each appearance before averaging across categories. Phase variants share one statistical unit.
+
+The evaluator records physical onset, exposure, frame receipt, inference start and end, and alert emission. The model receives no onset labels, measured distances, external triggers, user-selected crops or future frames. A confirmed alert requires a source frame with current visual evidence. A prediction extrapolated from memory does not establish a new observation.
+
+For startup trials, measure from the first exposure. For query changes, measure from query availability and include encoding time. A static reference image supports accuracy measurement only. The [sampling analysis](SUPPLEMENT.md) derives the latency floor for each cadence.
+
+### 3.2 Scoring and operating point
+
+A correct localization must match the requested category and any required attributes or relations. Match predictions to visible instances in the evidence frame by one-to-one assignment, maximizing intersection over union (IoU) among semantically valid pairs. The primary spatial criterion is IoU ≥ 0.5. Reject alerts emitted before onset or supported only by an earlier appearance. Report centre and size errors separately for very small boxes. The first qualifying emission determines $T_i$.
+
+Wrong alerts count even if a later prediction is correct. An abstention, drop, late answer or missed observation cannot improve deadline recall. Report coverage, false alerts per hour and the distribution of delays for correct outputs alongside $R_s(d)$. For clips with no sampled evidence, retain the miss in the primary denominator and report a secondary result conditioned on at least one visible sample.
+
+Choose the threshold with the highest development recall subject to at most one false-alert episode per hour on independent negative streams. Merge repeated unmatched alerts for the same query and associated region within one second. Freeze the association and suppression rules across methods. Report the achieved test rate and confidence interval with the primary contrast. A method exceeding the constraint fails the operating-point comparison even if its recall is higher.
+
+The 80 absent or ambiguous clips provide at most 13 minutes 20 seconds of negative footage. Only unambiguous negative intervals contribute to the false-alert denominator. Ambiguous cases assess abstention separately. Separate development and test streams of representative negatives are necessary for any claim about hourly rates. The [supplement](SUPPLEMENT.md) gives the observation-time calculation. If this exposure is insufficient, report an exploratory curve with uncertainty and leave compliance unresolved.
+
+## 4. Baselines and ablations
+
+The primary baseline uses the same local encoder, prediction heads, memory and training annotations with regular pooling, objectness-based selection and conventional grounding supervision. A second baseline retains learned selection with the paired loss disabled. External comparisons include an open-vocabulary detector, exhaustive image slicing, and a compact vision–language model using a fixed response format. Report these separately when training exposure or output capabilities differ.
+
+| Comparison | Variable isolated | Diagnostic outcome |
 | --- | --- | --- |
-| E2 · Everyday objects | 400 images, 40 categories | The model recognizes familiar labels but fails on new descriptions or absent targets. |
-| E5 · Shopping | 30 clips and 10 fixed briefs | The model finds the right item but attributes a nearby price to it. |
-| E3 · Visual events | 60 clips with actions, near misses and distractors | A hand briefly covering an object looks like a pickup. |
-| E4 · Conference memory | 20 enrolled volunteers and 400 encounters | The system binds a readable badge to the wrong person or guesses an unknown name. |
-| E1 · Small objects | 240 matched positive and negative clips | Downsampling erases a small target before the classifier sees it. |
-| E6 · Sustained operation | At least 20 minutes per hardware configuration | A short run hides growing queues, dropped observations or thermal throttling. |
+| H1 · Full method vs. no pairwise term | Query-specific supervision | Held-out recall and agreement with the reference ordering of regions |
+| H1 · Correct vs. shuffled pair assignments | Coupling between text and spatial evidence | Change in ranking when only the distinguishing phrase changes |
+| H2 · Zero, partial and full reservation of independent slots | Dependence on query and memory priors | First appearances outside the prior focus, existing-track recall and recovery after cuts |
+| H3 · Early vs. uniform weighting of the same samples | Timing of the training signal | Difference between short- and long-deadline recall |
+| Fixed vs. one or two learned stages | Effect of hierarchy depth | Transfer, candidate retention, compute and memory at matched output counts |
+| Direct region similarity vs. contextual prediction | Semantic interaction | Relational accuracy at fixed proposals |
 
-For object recognition, report results separately for vocabularies of 10, 100 and 1,000 labels. For shopping, require visible evidence for price and brand claims. For event recognition, vary sampling phase at each input rate and mark cases where the available frames cannot resolve the action. Conference memory depends on a prior encounter in which a face and readable badge appear together. Score incorrect associations separately from failures to recall a name.
+Run comparisons at fixed refinement counts of 4, 8 and 16, then compare operating points at matched measured latency. The allocation sweep reserves 0%, 25%, 50% or 100% of the slots for independent discovery. The main configuration and allocation fraction are selected on development sessions. Equal token counts can imply different runtime costs. Report the number of regions proposed, selected and rejected, including overflow. An exhaustive search and ground-truth crops estimate separate discovery and recognition limits. Ground-truth crops remain diagnostic.
 
-## Where the 200 ms goes
+Each comparison uses the same execution environment, input schedule, preprocessing and query availability. Record time spent computing teacher targets and fitting the router. Repeat the principal training comparison with equal GPU-hours. The [representation study](HNET_ASSESSMENT.md) specifies the additional learning-curve analysis.
 
-For a persistent object entering view at a random point between regular samples, the wait for the next frame is approximately uniform from zero to one frame interval. The mean wait is half the interval and the 95th percentile is 95% of it.
+## 5. Uncertainty and interpretation
 
-| Input rate | Mean sampling wait | 95th percentile wait | Illustrative 95th percentile reaction time |
-| ---: | ---: | ---: | ---: |
-| 3 fps | 167 ms | 317 ms | 407 ms |
-| 5 fps | 100 ms | 190 ms | 280 ms |
-| 10 fps | 50 ms | 95 ms | 185 ms |
+The primary analysis reports a paired difference in macro recall with a 95% interval. Resample categories and independent recording sessions while retaining paired methods, query variants and phase offsets. If sessions span categories, use a crossed cluster bootstrap with independent category and session weights. Report variation across training seeds separately. Four positive sequences per category provide a pilot estimate with limited precision. The pilot informs the sample size of a subsequent confirmatory study.
 
-The [sampling example](sampling.csv) assumes a constant 90 ms from exposure to alert. Real processing times vary, so the experiment measures the complete distribution directly. Adding separately measured percentiles would give an unreliable estimate.
+The primary contrast and the 200 ms deadline are specified before inspection of test outcomes. Other deadlines, subgroup estimates and application studies are exploratory. A claim of improved generalization requires a held-out gain under the false-alert constraint. A mechanistic claim about paired supervision additionally requires an advantage over the corresponding ablation and loss of that advantage under shuffled assignments.
 
-At 10 fps a mandatory second frame costs another 100 ms. Strong evidence should be able to produce a first-frame alert. Ambiguous cases can wait for confirmation, with the delay reflected in the score. At 3 fps, even instantaneous inference cannot meet a 200 ms deadline for every arrival.
+## 6. Secondary studies
 
-The test records three intervals to make the source of delay visible.
+The [cohort table](eval-plan.csv) specifies five additional pilots. E1 varies apparent object size to identify failures before semantic scoring. E3 distinguishes actions from visually similar non-events and measures response relative to the first discriminating observation. E4 evaluates visually acquired identity associations in consenting participants, with wrong-name errors separated from abstentions. E5 evaluates shopping queries against visible product attributes and source text. E6 measures sustained execution across platforms.
 
-| Start | End | What the interval captures |
-| --- | --- | --- |
-| First physical visibility | Alert | User experience, including sampling delay |
-| Exposure | Alert | Camera readout, buffering and computation |
-| Frame received | Alert | Queueing, inference and output handling |
-
-An object already visible at startup has no observable arrival time. That case uses the first exposure as its origin and is reported separately from targets entering a running stream.
-
-## What full-resolution search costs
-
-A 3840 × 2160 RGB frame occupies 24.9 MB. At 10 fps, one pass through those buffers moves about 249 MB/s before conversion, additional copies or feature maps. Covering the frame with 640 × 640 crops takes 24 tiles with a nominal 640 px stride or 32 with a 512 px stride. At an illustrative 10 ms per serial crop, the search alone would take 240–320 ms.
-
-Exhaustive tiling is still a useful reference. It measures the value of retaining the source pixels. A selective search has to preserve enough of that accuracy to justify its lower cost.
-
-## Locating the source of a missed detection
-
-Run the same comparisons across categories and object sizes. Keep complete recording sessions together when splitting data. The model receives only the scheduled images and task descriptions. Filenames, measured distances and annotations stay with the evaluator.
-
-| Comparison on the same scene | Interpretation if the first method succeeds and the second fails |
-| --- | --- |
-| Correctly located native crop vs. exhaustive search | Inspect candidate selection, crop boundaries and competition from distractors. |
-| Exhaustive search vs. resized full frame | Determine which input scales lose the relevant visual detail. |
-| Exhaustive search vs. learned selection | Inspect the true target’s rank and the number of regions discarded. |
-| Single frame vs. memory enabled | Check whether existing tracks monopolize attention or stale evidence overrides new observations. |
-| Untimed replay vs. live camera | Check buffering, image conversion, thermal throttling and queue growth. |
-
-The known-location crop is a diagnostic control. Only autonomous search can earn a successful detection in the end-to-end evaluation.
-
-### Scoring an appearance
-
-The primary metric is the proportion of eligible appearances correctly identified **and** localized by the deadline. Count each appearance once. A missed, late or abstained answer remains in the denominator. Report the 200 ms and one-second results side by side at a common false-alert operating point.
-
-The proposed targets for object alerts are a 95th percentile reaction time of 200 ms at 10 fps and at most one false alert per hour. The separate deadline-recall metric exposes failures that a latency percentile over successful responses alone could hide.
-
-For small targets, moving a box a few pixels can change intersection over union substantially. Report centre error relative to target size alongside box-size error and intersection over union. Fix the one-to-one matching rule and the alert deduplication window before scoring.
-
-## Worked example · A small stationary object at a distance
-
-For a small object near the centre of a rectilinear camera image, the projected diameter in pixels is approximately
-
-```text
-image width × object diameter
-─────────────────────────────────────────────
-2 × distance × tan(horizontal field of view / 2)
-```
-
-A golf ball makes a convenient reference because its size is standardized. The [R&A equipment rules](https://www.randa.org/en/roe/the-rules-of-equipment/part-4-conformance-of-balls) specify a minimum ball diameter of 42.67 mm. At 10 m, the [projection estimates](optics.csv) give the following range.
-
-| Image width | Horizontal field of view | Projected diameter |
-| ---: | ---: | ---: |
-| 640 px | 90° | 1.37 px |
-| 1920 px | 90° | 4.10 px |
-| 3840 px | 90° | 8.19 px |
-| 3840 px | 60° | 14.19 px |
-| 3840 px | 30° | 30.58 px |
-
-A narrower lens buys more pixels at the cost of scene coverage. The [standard Pi Camera Module 3](https://www.raspberrypi.com/products/camera-module-3/) specifies a 75° **diagonal** field of view. With a rectilinear 16∶9 image, that corresponds to roughly 67.5° horizontally and a 14.7 px ball at the full 4608 px width. A real test needs the actual video mode, crop, focus and exposure.
-
-Motion blur can dominate this calculation even when the ball is stationary. At 3840 px and 60° horizontal field of view, a camera rotating at 30° per second produces roughly 17 px of smear near the image centre during a 1/100 s exposure. At 1/1000 s the estimate falls to 1.7 px. In the longer exposure, the smear exceeds the projected diameter. A shorter exposure also collects less light, so the test pairs shutter settings with scene brightness.
-
-The E1 pilot uses this reference object in 240 ten-second clips. Half contain a target, including 60 at 10 m and 20 each at 5, 15 and 20 m. Each positive has a matched negative with comparable lighting and viewpoint. The proposed captures span at least four locations, with varied backgrounds, coloured balls, flowers, pebbles, reflections, partial occlusion and handheld motion.
-
-Reserve roughly one sixth of the recordings for development and keep the remainder locked. A closer reference view can support human annotation. For the daylight 10 m subset, the proposed goal is 95% recall within one second. This measures the limits of the camera and search method on one target. E2 separately measures transfer across object categories.
-
-## Estimating rare errors
-
-The 120 negative clips in E1 total only 20 minutes. Even observing zero false alerts over **30 minutes** would give a one-sided 95% Poisson upper bound of roughly six alerts per hour. With zero alerts over duration `T` in hours, that bound is `−ln(0.05) / T`. A one-per-hour upper bound takes about three representative hours under the model assumptions. Correlated scenes and changing conditions warrant longer, varied sessions.
-
-Report counts alongside rates and estimate uncertainty by session or clip. Adjacent frames share visual evidence. For probabilistic outputs, also inspect calibration by target size and lighting and plot error against the fraction of queries answered.
-
-## Device comparison
-
-Start with an actively cooled [Raspberry Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/) and report accelerated Pi configurations separately. The [AI HAT+](https://www.raspberrypi.com/products/ai-hat/) and [AI HAT+ 2](https://www.raspberrypi.com/products/ai-hat-plus-2/) support different workloads and numerical formats. A [Jetson Orin Nano Super](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/nano-super-developer-kit/) provides a larger hardware reference if the Pi cannot sustain the workload.
-
-Replay the same images on each device and repeat with live capture. Include preprocessing, host transfers, unsupported operations that fall back to the CPU, scoring and alert emission. Sustaining 10 fps requires processing ten new frames each second without a growing backlog. Report dropped frames, overflow, power, memory, temperature and latency percentiles together.
-
-The [logging contract](evaluation-contract.json) distinguishes observed frames, predictions, drops and unreadable inputs. Blank images, frozen streams, scene cuts and restarts test whether cached state can generate an unsupported new alert. For delta inputs, compare reconstructed frames against the full-image stream.
-
-All analytical values are reproducible with [feasibility.py](feasibility.py). The [architecture](CUSTOM_ARCHITECTURE.md) describes which model choices these experiments are designed to distinguish.
+Temporal action recognition and identity recall require different evidence from single-object localization. Their results remain separate from the primary endpoint. Device comparisons are reported in the [supplementary deployment protocol](SUPPLEMENT.md).

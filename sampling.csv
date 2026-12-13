@@ -1,4 +1,4 @@
-fps,mean_sample_wait_ms,p95_sample_wait_ms,assumed_constant_exposure_to_action_ms,illustrative_p95_onset_ms
-3,166.667,316.667,90,406.667
-5,100.0,190.0,90,280.0
-10,50.0,95.0,90,185.0
+fps,mean_sample_wait_ms,p95_sample_wait_ms,assumed_constant_exposure_to_action_ms,illustrative_p95_onset_ms,deadline_ms,sampling_only_recall_ceiling
+3,166.667,316.667,90,406.667,200,0.6
+5,100.0,190.0,90,280.0,200,1.0
+10,50.0,95.0,90,185.0,200,1.0
