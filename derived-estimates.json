@@ -1,0 +1,14 @@
+{
+  "status": "Analytical estimates, not inference measurements",
+  "camera_75deg_diagonal_16_9_horizontal_deg": 67.54789954253431,
+  "camera_4608_ball_at_10m_px": 14.700077086300377,
+  "4k_tiles_640_no_overlap": 24,
+  "4k_tiles_640_stride512": 32,
+  "4k_rgb_decimal_MB": 24.8832,
+  "4k_rgb_10fps_decimal_MB_per_s": 248.832,
+  "smear_px_at_30deg_per_s_exposure_1_100s": 17.41247389664849,
+  "smear_px_at_30deg_per_s_exposure_1_1000s": 1.741247389664849,
+  "cascade_recall_conditional_example": 0.941094,
+  "poisson_95_upper_false_alerts_per_hour_zero_in_30min": 5.991464547107982,
+  "zero_alert_hours_for_95_upper_rate_1_per_hour": 2.995732273553991
+}

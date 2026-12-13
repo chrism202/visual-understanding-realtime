@@ -1,0 +1,23 @@
+{
+  "status": "Proposed evaluation contract; contains no observed results",
+  "version": "draft-1",
+  "required_run_metadata": ["run_id", "model_id", "checkpoint_revision", "runtime_version", "quantization", "hardware", "power_mode", "camera_mode", "horizontal_fov_deg", "input_fps", "query_set_hash", "vocabulary_hash", "threshold_config_hash", "calibration_track"],
+  "calibration_tracks": ["unchanged_zero_shot", "generic_calibration", "target_domain_calibration", "target_domain_finetuned_relaxation"],
+  "required_per_frame_fields": ["frame_id", "source_capture_timestamp", "frame_received_timestamp", "perception_start_timestamp", "perception_end_timestamp", "action_emission_timestamp", "perception_status", "candidate_count", "candidate_overflow_count", "objects", "judgments", "actions", "dropped_since_last_frame"],
+  "perception_status_enum": ["observed", "prediction_only", "dropped", "unreadable"],
+  "required_object_fields": ["track_id", "label_candidates", "bbox_xyxy_normalized", "presence_status", "raw_score", "calibrated_probability_or_null", "calibration_id_or_null", "last_visually_verified_frame", "evidence_frame_id"],
+  "presence_status_enum": ["present", "absent", "ambiguous", "unknown"],
+  "required_ground_truth_fields": ["clip_id", "session_id", "location_id", "split", "target_category", "target_instance_id", "visibility", "box_or_centre", "pixel_diameter", "event_onset_timestamp", "event_end_timestamp", "evidence_ambiguity", "distance_m_evaluator_only"],
+  "evaluation_rules": [
+    "All compared models receive the same scheduled pixels; no future frames.",
+    "Distance, target locations, informative filenames and event annotations are not model inputs.",
+    "Count missed and late target events in the denominator of deadline recall.",
+    "Report oracle-crop results separately from end-to-end discovery.",
+    "Treat target-specific calibration and fine-tuning as distinct adaptation tracks.",
+    "Report frame observation coverage, not just successful inference timings.",
+    "Match targets one-to-one and report box-size error as well as centre error and IoU.",
+    "Freeze duplicate-alert aggregation before evaluating false alerts/hour.",
+    "Report uncertainty intervals by session or clip rather than treating adjacent frames as independent.",
+    "Model score fields are not called probabilities unless calibrated and validated."
+  ]
+}
