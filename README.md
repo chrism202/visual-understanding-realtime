@@ -1,19 +1,24 @@
 # Real-time visual understanding on the edge
 
-A golf ball sits motionless in grass, ten metres from a camera. The first frame has no motion cue, no previous track and no hint about where to look. **How much of that frame can a model afford to discard?**
+**How can a small device recognize what matters as it comes into view, even when the request changes?**
 
-I chose this case to study a broader problem in open-vocabulary vision. A small device should be able to find something described in words, even when the object occupies only a few pixels. The design targets a Raspberry Pi 5, a continuous stream of 3–10 frames per second and a 200 ms reaction time at 10 fps.
+Imagine walking through a shop looking for a striped scarf, then asking whether the price is visible. The camera sees the same display for both questions. One answer depends on a pattern across the shelf. The other may depend on a few characters on a tag.
 
-**Project status** · System design, reproducible feasibility calculations and an evaluation protocol. Model training and device measurements are pending.
+I’m exploring an open-vocabulary model that can reuse what it sees, inspect details on demand and decide when the image supports an answer. A new request changes the description the model looks for without requiring retraining. All event evidence comes from the camera.
 
-## Two constraints shaped the design
+**Project status** · System design, reproducible feasibility calculations and an evaluation protocol. Training and hardware benchmarks are pending.
 
-| Constraint | Calculation | Design consequence |
-| --- | --- | --- |
-| Detail | At a 90° horizontal field of view, the ball spans **4.1 pixels** across a 1920 px image. At 640 px it spans **1.4 pixels**. | Search for small objects while the original detail is still available. |
-| Time | At 10 fps, an event can wait almost **100 ms** for the next frame. At 3 fps the wait can reach **333 ms**. | Let a clear first observation trigger a decision. Measure time from appearance as well as time from capture. |
+## What makes this a streaming problem?
 
-The [camera and sampling estimates](RESEARCH.md) point to the same design choice. Give the first frame enough processing time and image detail to find a new object. Tracking can help on subsequent frames.
+| Example | What the system needs to do |
+| --- | --- |
+| Find an item on a crowded shelf | Match a new description, distinguish similar objects and point to the right one. |
+| Notice when someone picks up a set of keys | Distinguish a real change from a hand briefly blocking the view. |
+| Recall a name at a conference | Link a face to a previously observed badge and withhold the name if the match is uncertain. |
+
+The design targets a **Raspberry Pi 5** processing every supplied frame at **3–10 fps**, with a **200 ms** goal for object alerts at 10 fps. Sampling alone can take nearly 100 ms at that rate. A second frame can use up the rest of the budget.
+
+That timing shapes the design. A clear sighting should be enough to flag an object immediately. A claim about what happened to it may require several observations. The [evaluation](RESEARCH.md) measures those tasks separately.
 
 ## Proposed architecture
 
@@ -30,13 +35,13 @@ flowchart TD
     E --> G[Update memory for the next frame]
 ```
 
-The design reserves part of each frame’s processing budget for new objects. I’m interested in [H-Net’s approach to learned grouping](HNET_ASSESSMENT.md) because a large patch of grass and a tiny object inside it may deserve very different amounts of computation. A separate path preserves fine detail for localization. The same scene representation supports multiple questions without generating a caption first.
+An exhaustive search of one 4K frame takes [32 overlapping crops](RESEARCH.md) at a crop width of 640 pixels and a stride of 512. I’d spend that compute selectively, reserving capacity on every frame for new objects. [Learned grouping](HNET_ASSESSMENT.md) lets the model compress repetitive regions, while a separate path keeps fine detail available for localization. The same visual features support multiple questions.
 
 ## How I’d test the design
 
-I’d give a classifier a correctly located crop, then ask the system to find the same object in the full frame. If both fail, the first question is whether the camera captured enough evidence. If only the full frame fails, the search strategy deserves attention.
+I’d start with new descriptions and unfamiliar scenes, then vary the amount of detail, the camera motion and the time available to answer. A useful diagnostic is to give the classifier a correctly located crop. If it succeeds there but fails on the full frame, the search strategy deserves closer attention.
 
-The deciding metric is **the fraction of appearances correctly identified and localized within 200 ms at a fixed false-alert rate**. I’d keep simpler fixed pooling if learned grouping offered no advantage on that measure, training cost or energy use.
+For object alerts, I’d measure **the fraction of appearances correctly identified and localized within 200 ms at a fixed false-alert rate**. For events and memory, I’d also measure missed changes, repeated alerts and incorrect associations. I’d keep simpler fixed pooling if learned grouping offered no advantage in accuracy, training cost or energy use.
 
 ## Explore the design
 

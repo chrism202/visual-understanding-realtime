@@ -1,8 +1,8 @@
-# Can learned grouping preserve small objects?
+# Which visual details should survive compression?
 
 [Overview](README.md) · [Model design](CUSTOM_ARCHITECTURE.md) · [Literature table](prior-art-matrix.csv)
 
-A patch of grass can contain thousands of edges. A golf ball can occupy a few smooth white pixels. A compressor that rewards visual complexity might spend most of its budget on the grass.
+A patterned jacket and a name badge compete for attention in a conference photo. The fabric contains hundreds of edges. A few small letters on the badge may carry most of the information needed to answer a question. Change the question to “Who is wearing stripes?” and the pattern becomes useful.
 
 This is the central risk in applying learned compression to object discovery. The information that helps reconstruct an image can be very different from the information that answers a question about it. I’d judge a grouping method by what the model can still find after compression.
 
